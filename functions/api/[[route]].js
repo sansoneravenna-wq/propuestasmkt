@@ -113,6 +113,21 @@ export async function onRequest({ request, env }) {
       }
       if (seg.length === 2 && m === 'DELETE') { await kv.delete('r:' + id); return J({ ok: true }); }
     }
+    // --- Panel interno de Marketing (tareas y mapa de acciones): un único documento
+    if (seg[0] === 'int' && seg.length === 1) {
+      if (!auth) return J({ error: 'clave_incorrecta' }, 401);
+      if (m === 'GET') {
+        const v = await kv.get('int:doc');
+        return new Response(v || '{"items":{}}', { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+      }
+      if (m === 'PUT') {
+        const body = await request.text();
+        if (body.length > MAXT) return J({ error: 'muy_grande' }, 413);
+        let o; try { o = JSON.parse(body); } catch (e) { return J({ error: 'json_invalido' }, 400); }
+        await kv.put('int:doc', JSON.stringify({ items: (o && typeof o.items === 'object' && o.items) || {}, at: Date.now() }));
+        return J({ ok: true });
+      }
+    }
     if (seg[0] === 'list' && m === 'GET') {
       if (!auth) return J({ error: 'clave_incorrecta' }, 401);
       const p = await kv.list({ prefix: 'p:', limit: 1000 }), s = await kv.list({ prefix: 's:', limit: 1000 });
